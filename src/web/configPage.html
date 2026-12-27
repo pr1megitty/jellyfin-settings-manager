@@ -1,0 +1,127 @@
+<div id="SettingsManagerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <style>
+                #SettingsManagerConfigPage details { margin: 0 0 1em; }
+                #SettingsManagerConfigPage summary { cursor: pointer; font-size: 1.2em; padding: .5em 0; }
+                #SettingsManagerConfigPage .smRow { display: grid; grid-template-columns: minmax(0, 1fr) 9.5em 14em; gap: .6em; align-items: center; padding: .4em 0; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+                #SettingsManagerConfigPage .smRow select, #SettingsManagerConfigPage .smRow input { width: 100%; box-sizing: border-box; min-height: 2.6em; padding: .3em .5em; font: inherit; color: inherit; background: rgba(128, 128, 128, .15); border: 1px solid rgba(128, 128, 128, .4); border-radius: .25em; }
+                #SettingsManagerConfigPage .smRow option { color: #000; background: #fff; }
+                @media (max-width: 40em) { #SettingsManagerConfigPage .smRow { grid-template-columns: 1fr 1fr; } #SettingsManagerConfigPage .smRow > :first-child { grid-column: 1 / -1; } }
+            </style>
+            <h2>Settings Manager</h2>
+            <p><b>Leave alone</b>: the user decides. <b>Default</b>: set once, the user can change it afterwards. <b>Locked</b>: put back whenever it is changed.</p>
+            <p>Going back to <b>Leave alone</b> gives everyone their old value back, unless they changed it themselves. Do that before you uninstall this plugin.</p>
+            <form id="smForm">
+                <div id="smPages">Loading…</div>
+                <h3>Do not manage these users</h3>
+                <div id="smUsers"></div>
+                <br>
+                <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                <button is="emby-button" type="button" id="smClear" class="raised block"><span>Set everything to Leave alone</span></button>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '77858310-5d41-4248-a9f5-5722ae59951b';
+            var page = document.querySelector('#SettingsManagerConfigPage'), rows = [];
+            var notes = {
+                Display: 'Theme, language and display mode show after the app is reopened.',
+                Home: 'If you use a home screen plugin, it may decide the home screen instead.',
+                Subtitles: 'Jellyfin Enhanced draws its own subtitle colour, size, font and shadow over these, unless its custom subtitle styles are turned off.',
+                'Server limits': 'These are permissions. They work in every app and users cannot change them, so Default and Locked only differ for changes made in the dashboard.'
+            };
+            function $(id) { return page.querySelector('#' + id); }
+            function choice(list) {
+                var s = document.createElement('select');
+                list.forEach(function (o) { var e = document.createElement('option'); e.value = o[0]; e.textContent = o[1]; s.appendChild(e); });
+                return s;
+            }
+            function control(setting, cultures) {
+                if (setting.type === 'bool') { return choice([['true', 'On'], ['false', 'Off']]); }
+                if (setting.type === 'select') { return choice(setting.options); }
+                if (setting.type === 'culture') { return choice(cultures); }
+                var i = document.createElement('input');
+                i.type = setting.type;
+                i.value = setting.type === 'color' ? '#ffffff' : setting.min;
+                if (setting.type === 'number') { i.min = setting.min; i.max = setting.max; i.required = true; }
+                return i;
+            }
+            function build(settings, cultures, config) {
+                var box = $('smPages'), pages = {};
+                box.textContent = '';
+                rows = settings.map(function (s) {
+                    var part = pages[s.page];
+                    if (!part) {
+                        part = pages[s.page] = document.createElement('details');
+                        var head = document.createElement('summary');
+                        part.appendChild(head);
+                        if (notes[s.page]) { var note = document.createElement('p'); note.className = 'fieldDescription'; note.textContent = notes[s.page]; part.appendChild(note); }
+                        box.appendChild(part);
+                    }
+                    var rule = (config.Rules || []).filter(function (r) { return r.Id === s.id; })[0];
+                    var row = document.createElement('div'), label = document.createElement('div');
+                    var mode = choice([['', 'Leave alone'], ['default', 'Default'], ['locked', 'Locked']]), value = control(s, cultures);
+                    row.className = 'smRow';
+                    label.textContent = s.label;
+                    mode.setAttribute('aria-label', s.label + ': who decides');
+                    value.setAttribute('aria-label', s.label);
+                    mode.value = rule ? (rule.Locked ? 'locked' : 'default') : '';
+                    if (rule) { value.value = rule.Value; }
+                    function show() {
+                        value.disabled = !mode.value;
+                        value.style.opacity = mode.value ? '' : '.4';
+                        var used = part.querySelectorAll('.smOn').length;
+                        part.firstChild.textContent = s.page + (used ? ' (' + used + ' managed)' : '');
+                    }
+                    mode.addEventListener('change', function () { row.classList.toggle('smOn', !!mode.value); show(); });
+                    row.classList.toggle('smOn', !!mode.value);
+                    row.appendChild(label); row.appendChild(mode); row.appendChild(value);
+                    part.appendChild(row);
+                    show();
+                    return { id: s.id, mode: mode, value: value };
+                });
+            }
+            function load() {
+                Dashboard.showLoadingMsg();
+                Promise.all([
+                    ApiClient.getJSON(ApiClient.getUrl('SettingsManager/Settings')),
+                    ApiClient.getJSON(ApiClient.getUrl('Localization/Cultures')),
+                    ApiClient.getUsers(),
+                    ApiClient.getPluginConfiguration(pluginId)
+                ]).then(function (r) {
+                    var cultures = [['', 'Any language']].concat(r[1].filter(function (c) { return c.ThreeLetterISOLanguageName; }).map(function (c) { return [c.ThreeLetterISOLanguageName, c.DisplayName]; }));
+                    build(r[0], cultures, r[3]);
+                    var box = $('smUsers');
+                    box.textContent = '';
+                    r[2].forEach(function (u) {
+                        var label = document.createElement('label'), check = document.createElement('input'), name = document.createElement('span');
+                        label.style.cssText = 'display:block;padding:.4em 0';
+                        check.type = 'checkbox'; check.value = u.Id; check.className = 'smUser';
+                        check.checked = (r[3].ExcludedUsers || []).indexOf(u.Id) >= 0;
+                        name.textContent = ' ' + u.Name;
+                        label.appendChild(check); label.appendChild(name); box.appendChild(label);
+                    });
+                    Dashboard.hideLoadingMsg();
+                }, function () { Dashboard.hideLoadingMsg(); $('smPages').textContent = 'The settings could not be loaded. Reload the page.'; });
+            }
+            page.addEventListener('pageshow', load);
+            $('smClear').addEventListener('click', function () {
+                rows.forEach(function (r) { r.mode.value = ''; r.mode.dispatchEvent(new Event('change')); });
+            });
+            // A closed section cannot show which number is wrong, so open it.
+            page.addEventListener('invalid', function (e) { var d = e.target.closest('details'); if (d) { d.open = true; } }, true);
+            $('smForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (!rows.length) { return; }
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    config.Rules = rows.filter(function (r) { return r.mode.value; }).map(function (r) { return { Id: r.id, Locked: r.mode.value === 'locked', Value: r.value.value }; });
+                    config.ExcludedUsers = [].map.call(page.querySelectorAll('.smUser:checked'), function (c) { return c.value; });
+                    return ApiClient.updatePluginConfiguration(pluginId, config);
+                }).then(Dashboard.processPluginConfigurationUpdateResult, function () { Dashboard.hideLoadingMsg(); Dashboard.alert('The settings could not be saved.'); });
+            });
+        })();
+    </script>
+</div>

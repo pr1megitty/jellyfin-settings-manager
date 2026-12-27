@@ -1,0 +1,11 @@
+[
+    {
+        "guid": "77858310-5d41-4248-a9f5-5722ae59951b",
+        "name": "Settings Manager",
+        "description": "Lets the admin set or lock the Display, Home, Playback and Subtitles settings of every user. Needs the File Transformation plugin.",
+        "overview": "Set or lock every user's settings",
+        "owner": "pr1megitty",
+        "category": "General",
+        "versions": []
+    }
+]
