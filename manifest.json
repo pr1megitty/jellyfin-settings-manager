@@ -6,6 +6,15 @@
         "overview": "Set or lock every user's settings",
         "owner": "pr1megitty",
         "category": "General",
-        "versions": []
+        "versions": [
+            {
+                "version": "1.0.0.0",
+                "changelog": "First release. Set or lock the Display, Home, Playback and Subtitles settings of every user. Needs the File Transformation plugin.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/pr1megitty/jellyfin-settings-manager/releases/download/v1.0.0.0/settings-manager_1.0.0.0.zip",
+                "checksum": "616f7e705cedd93aa8500eff2705e3de",
+                "timestamp": "2026-12-27T09:32:57Z"
+            }
+        ]
     }
 ]
