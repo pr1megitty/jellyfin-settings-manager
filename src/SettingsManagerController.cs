@@ -38,7 +38,7 @@ public class SettingsManagerController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         return new JsonResult(
             Applier.Settings
-                .Where(s => s.Store is "device" or "userDevice" or "quality" or "look")
+                .Where(s => s.Store is "device" or "userDevice" or "quality" or "look" or "style")
                 .Select(s => Applier.RuleFor(s, me))
                 .Where(r => r != null)
                 .ToDictionary(r => r!.Id, r => new { locked = r!.Locked, value = r.Value }),

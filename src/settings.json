@@ -79,6 +79,8 @@
   {"id": "look:textBackground", "page": "Subtitles", "store": "look", "key": "textBackground", "label": "Text background", "type": "select", "options": [["transparent", "Transparent"], ["#000000", "Black"], ["rgba(0,0,0,0.5)", "Half-transparent black"]], "look": true},
   {"id": "look:dropShadow", "page": "Subtitles", "store": "look", "key": "dropShadow", "label": "Drop shadow", "type": "select", "options": [["", "Drop shadow"], ["none", "None"], ["raised", "Raised"], ["depressed", "Depressed"], ["uniform", "Uniform"]], "look": true},
   {"id": "look:verticalPosition", "page": "Subtitles", "store": "look", "key": "verticalPosition", "label": "Vertical position (-16 to 16)", "type": "number", "min": -16, "max": 16, "look": true},
+  {"id": "style:computer", "page": "Subtitle style", "store": "style", "key": "computer", "label": "Computer", "type": "subtitle"},
+  {"id": "style:phone", "page": "Subtitle style", "store": "style", "key": "phone", "label": "Phone", "type": "subtitle"},
   {"id": "policy:EnableVideoPlaybackTranscoding", "page": "Server limits", "store": "policy", "key": "EnableVideoPlaybackTranscoding", "label": "Allow video transcoding", "type": "bool"},
   {"id": "policy:RemoteClientBitrateLimit", "page": "Server limits", "store": "policy", "key": "RemoteClientBitrateLimit", "label": "Internet speed limit per stream", "type": "select", "options": [["0", "No limit"], ["120000000", "120 Mbps"], ["80000000", "80 Mbps"], ["60000000", "60 Mbps"], ["40000000", "40 Mbps"], ["20000000", "20 Mbps"], ["15000000", "15 Mbps"], ["10000000", "10 Mbps"], ["8000000", "8 Mbps"], ["6000000", "6 Mbps"], ["4000000", "4 Mbps"], ["3000000", "3 Mbps"], ["1500000", "1.5 Mbps"], ["720000", "720 kbps"], ["420000", "420 kbps"]]}
 ]

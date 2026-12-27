@@ -6,6 +6,16 @@
                 #SettingsManagerConfigPage summary { cursor: pointer; font-size: 1.2em; padding: .5em 0; }
                 #SettingsManagerConfigPage .smRow { display: grid; grid-template-columns: minmax(0, 1fr) 9.5em 14em; gap: .6em; align-items: center; padding: .4em 0; border-bottom: 1px solid rgba(128, 128, 128, .25); }
                 #SettingsManagerConfigPage .smRow select, #SettingsManagerConfigPage .smRow input { width: 100%; box-sizing: border-box; min-height: 2.6em; padding: .3em .5em; font: inherit; color: inherit; background: rgba(128, 128, 128, .15); border: 1px solid rgba(128, 128, 128, .4); border-radius: .25em; }
+                #SettingsManagerConfigPage [hidden] { display: none !important; }
+                #SettingsManagerConfigPage .smLook { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24em), 1fr)); gap: 1.5em; align-items: start; }
+                #SettingsManagerConfigPage .smShow { position: relative; aspect-ratio: 16 / 9; border-radius: .8em; overflow: hidden; background: linear-gradient(#1b1e2b, #2a2b35 55%, #d9cfc3 62%, #121317); }
+                #SettingsManagerConfigPage .smShow div { position: absolute; left: 50%; width: max-content; transform-origin: bottom center; text-align: center; line-height: 1.3; }
+                #SettingsManagerConfigPage .smSeg { display: inline-flex; gap: .2em; padding: .2em; border-radius: .5em; background: rgba(128, 128, 128, .2); }
+                #SettingsManagerConfigPage .smSeg button { min-width: 2.8em; min-height: 2.4em; padding: .3em .8em; font: inherit; color: inherit; background: none; border: 0; border-radius: .35em; cursor: pointer; }
+                #SettingsManagerConfigPage .smSeg button[aria-pressed=true] { background: rgba(160, 160, 160, .45); font-weight: 600; }
+                #SettingsManagerConfigPage .smLine { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3em 1em; min-height: 3.4em; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+                #SettingsManagerConfigPage .smLine input[type=range] { flex: 1 0 100%; min-width: 0; margin: 0 0 .8em; accent-color: #00a4dc; }
+                #SettingsManagerConfigPage .smLine input[type=checkbox] { width: 1.5em; height: 1.5em; accent-color: #00a4dc; }
                 #SettingsManagerConfigPage .smRow option { color: #000; background: #fff; }
                 @media (max-width: 40em) { #SettingsManagerConfigPage .smRow { grid-template-columns: 1fr 1fr; } #SettingsManagerConfigPage .smRow > :first-child { grid-column: 1 / -1; } }
             </style>
@@ -29,7 +39,8 @@
             var notes = {
                 Display: 'Theme, language and display mode show after the app is reopened.',
                 Home: 'If you use a home screen plugin, it may decide the home screen instead.',
-                Subtitles: 'Jellyfin Enhanced draws its own subtitle colour, size, font and shadow over these, unless its custom subtitle styles are turned off.',
+                Subtitles: 'The text settings here do nothing while "Subtitle style" below is on.',
+                'Subtitle style': 'One look for everyone in browsers and apps that show the Jellyfin page. Turn off the custom subtitle styles in Jellyfin Enhanced, or its look is drawn over this one.',
                 'Server limits': 'These are permissions. They work in every app and users cannot change them, so Default and Locked only differ for changes made in the dashboard.'
             };
             function $(id) { return page.querySelector('#' + id); }
@@ -48,10 +59,98 @@
                 if (setting.type === 'number') { i.min = setting.min; i.max = setting.max; i.required = true; }
                 return i;
             }
-            function build(settings, cultures, config) {
+            // PR1ME's subtitle editor. Returns one row per device kind, saved like the others.
+            function lookEditor(part, settings, config, pr1me, count) {
+                var STANDARD = { scale: 1, color: 'white', outline: 'normal', shadow: true, background: false, lift: 0.03 }, now = 'computer', looks = {};
+                settings.forEach(function (s) {
+                    var rule = (config.Rules || []).filter(function (r) { return r.Id === s.id; })[0];
+                    looks[s.key] = { on: !!rule, style: Object.assign({}, STANDARD, rule ? JSON.parse(rule.Value) : pr1me[s.key] || pr1me.computer) };
+                });
+                function el(tag, name, text) { var e = document.createElement(tag); if (name) { e.className = name; } if (text) { e.textContent = text; } return e; }
+                var box = el('div', 'smLook'), show = el('div', 'smShow'), text = el('div'), form = el('div'), draws = [];
+                text.innerText = 'Do you hear that too?\nOver there by the lake.';
+                show.appendChild(text); box.appendChild(show); box.appendChild(form); part.appendChild(box);
+                function line(label, control, to) { var l = el('div', 'smLine'); l.appendChild(el('span', '', label)); l.appendChild(control); (to || form).appendChild(l); return l; }
+                function seg(label, options, get, set) {
+                    var s = el('div', 'smSeg');
+                    s.setAttribute('role', 'group');
+                    s.setAttribute('aria-label', label);
+                    options.forEach(function (o) {
+                        var b = el('button', '', o[1]);
+                        b.type = 'button';
+                        if (o[2]) { b.style.color = o[2]; b.setAttribute('aria-label', o[0]); }
+                        b.addEventListener('click', function () { set(o[0]); draw(); });
+                        draws.push(function () { b.setAttribute('aria-pressed', String(get() === o[0])); });
+                        s.appendChild(b);
+                    });
+                    return s;
+                }
+                function tick(label, get, set) {
+                    var c = el('input');
+                    c.type = 'checkbox';
+                    c.setAttribute('aria-label', label);
+                    c.addEventListener('change', function () { set(c.checked); draw(); });
+                    draws.push(function () { c.checked = get(); });
+                    return c;
+                }
+                function field(key) { return [function () { return looks[now].style[key]; }, function (v) { looks[now].style[key] = v; }]; }
+                function slide(label, key, min, max, say) {
+                    var value = el('span'), l = line(label, value, controls), r = el('input'), f = field(key);
+                    r.type = 'range'; r.min = min; r.max = max; r.step = key === 'scale' ? 5 : 1;
+                    r.setAttribute('aria-label', label);
+                    r.addEventListener('input', function () { f[1](r.value / 100); draw(); });
+                    draws.push(function () { r.value = Math.round(f[0]() * 100); value.textContent = say(Math.round(f[0]() * 100)); });
+                    l.appendChild(r);
+                }
+                form.appendChild(seg('Device', [['computer', 'Computer'], ['phone', 'Phone']], function () { return now; }, function (v) { now = v; }));
+                line('Use this look for everyone', tick('Use this look for everyone', function () { return looks[now].on; }, function (v) { looks[now].on = v; }));
+                var hint = el('p', 'fieldDescription'), controls = el('div');
+                form.appendChild(hint); form.appendChild(controls);
+                slide('Size', 'scale', 60, 200, function (v) { return v + '%'; });
+                [['Color', 'color', [['white', 'A', '#fff'], ['yellow', 'A', '#ffe15a'], ['gray', 'A', '#d2d2d2']]], ['Outline', 'outline', [['off', 'Off'], ['thin', 'Thin'], ['normal', 'Normal']]]]
+                    .forEach(function (x) { var f = field(x[1]); line(x[0], seg(x[0], x[2], f[0], f[1]), controls); });
+                [['Shadow', 'shadow'], ['Dark background', 'background']].forEach(function (x) { var f = field(x[1]); line(x[0], tick(x[0], f[0], f[1]), controls); });
+                slide('Height', 'lift', 0, 45, function (v) { return v ? v + '%' : 'Bottom'; });
+                form.appendChild(el('p', 'fieldDescription', 'Applies to text subtitles. Subtitles that are pictures (from Blu-rays) stay as they are.'));
+                function draw() {
+                    var look = looks[now], s = look.style;
+                    draws.forEach(function (d) { d(); });
+                    controls.hidden = !look.on;
+                    hint.hidden = look.on;
+                    hint.textContent = now === 'phone' && looks.computer.on ? 'Phones use the computer look.' : 'Everyone keeps their own look.';
+                    if (!look.on && now === 'phone' && looks.computer.on) { s = looks.computer.style; }
+                    // Drawn as on a 1080p screen or a phone on its side, then shrunk.
+                    var high = now === 'phone' ? 360 : 1080;
+                    text.style.cssText = window.SettingsManager ? window.SettingsManager.lines(s).join(';') : '';
+                    text.style.fontSize = Math.min(48, Math.max(16, high * 0.055)) * s.scale + 'px';
+                    text.style.bottom = s.lift * 100 + '%';
+                    text.style.transform = 'translateX(-50%) scale(' + show.clientHeight / high + ')';
+                    count(Object.keys(looks).filter(function (k) { return looks[k].on; }).length);
+                }
+                new ResizeObserver(draw).observe(show);
+                draw();
+                return settings.map(function (s) {
+                    return {
+                        id: s.id,
+                        mode: { get value() { return looks[s.key].on ? 'locked' : ''; }, set value(v) { looks[s.key].on = !!v; }, dispatchEvent: draw },
+                        value: { get value() { return JSON.stringify(looks[s.key].style); } }
+                    };
+                });
+            }
+            // What the admin chose in PR1ME, as the place to start.
+            function fromPr1me(css) {
+                var found = {};
+                [['computer', 'subs'], ['phone', 'subsPhone']].forEach(function (k) {
+                    var m = new RegExp('/\\*\\s*prism:' + k[1] + '=(\\S*?)\\s*\\*/').exec(css || '');
+                    try { var s = m && JSON.parse(decodeURIComponent(m[1])); if (s) { found[k[0]] = { scale: s.scale, color: s.color, outline: s.outline, shadow: s.shadow, background: s.background, lift: s.lift }; } } catch (e) { /* the standard look */ }
+                });
+                return found;
+            }
+            function build(settings, cultures, config, pr1me) {
                 var box = $('smPages'), pages = {};
                 box.textContent = '';
-                rows = settings.map(function (s) {
+                rows = [];
+                settings.forEach(function (s) {
                     var part = pages[s.page];
                     if (!part) {
                         part = pages[s.page] = document.createElement('details');
@@ -59,6 +158,13 @@
                         part.appendChild(head);
                         if (notes[s.page]) { var note = document.createElement('p'); note.className = 'fieldDescription'; note.textContent = notes[s.page]; part.appendChild(note); }
                         box.appendChild(part);
+                    }
+                    if (s.store === 'style') {
+                        if (!part.smDone) {
+                            part.smDone = true;
+                            rows = rows.concat(lookEditor(part, settings.filter(function (x) { return x.store === 'style'; }), config, pr1me, function (n) { part.firstChild.textContent = s.page + (n ? ' (on)' : ''); }));
+                        }
+                        return;
                     }
                     var rule = (config.Rules || []).filter(function (r) { return r.Id === s.id; })[0];
                     var row = document.createElement('div'), label = document.createElement('div');
@@ -69,18 +175,21 @@
                     value.setAttribute('aria-label', s.label);
                     mode.value = rule ? (rule.Locked ? 'locked' : 'default') : '';
                     if (rule) { value.value = rule.Value; }
+                    var free = document.createElement('div');
+                    free.textContent = 'User\u2019s choice';
+                    free.style.opacity = '.6';
                     function show() {
-                        value.disabled = !mode.value;
-                        value.style.opacity = mode.value ? '' : '.4';
+                        value.disabled = value.hidden = !mode.value;
+                        free.hidden = !!mode.value;
                         var used = part.querySelectorAll('.smOn').length;
                         part.firstChild.textContent = s.page + (used ? ' (' + used + ' managed)' : '');
                     }
                     mode.addEventListener('change', function () { row.classList.toggle('smOn', !!mode.value); show(); });
                     row.classList.toggle('smOn', !!mode.value);
-                    row.appendChild(label); row.appendChild(mode); row.appendChild(value);
+                    row.appendChild(label); row.appendChild(mode); row.appendChild(value); row.appendChild(free);
                     part.appendChild(row);
                     show();
-                    return { id: s.id, mode: mode, value: value };
+                    rows.push({ id: s.id, mode: mode, value: value });
                 });
             }
             function load() {
@@ -89,10 +198,11 @@
                     ApiClient.getJSON(ApiClient.getUrl('SettingsManager/Settings')),
                     ApiClient.getJSON(ApiClient.getUrl('Localization/Cultures')),
                     ApiClient.getUsers(),
-                    ApiClient.getPluginConfiguration(pluginId)
+                    ApiClient.getPluginConfiguration(pluginId),
+                    ApiClient.getJSON(ApiClient.getUrl('Branding/Configuration'))
                 ]).then(function (r) {
                     var cultures = [['', 'Any language']].concat(r[1].filter(function (c) { return c.ThreeLetterISOLanguageName; }).map(function (c) { return [c.ThreeLetterISOLanguageName, c.DisplayName]; }));
-                    build(r[0], cultures, r[3]);
+                    build(r[0], cultures, r[3], fromPr1me(r[4].CustomCss));
                     var box = $('smUsers');
                     box.textContent = '';
                     r[2].forEach(function (u) {

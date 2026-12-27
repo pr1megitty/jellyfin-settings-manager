@@ -35,8 +35,52 @@
         return { value: set ? rule.value : current, mark: { before: mark.before, applied: rule.value } };
     }
 
+    // The admin's subtitle look, drawn like PR1ME draws it (SubStyle in its sub_style.dart).
+    // Nothing is stored for it: without the rule the style is simply gone.
+    var COLORS = { white: '#fff', yellow: '#ffe15a', gray: '#d2d2d2' };
+    function lines(s) {
+        var r = { normal: 1.8, thin: 1 }[s.outline] || 0, shadows = [];
+        if (r) { [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].forEach(function (o) { shadows.push(o[0] * r + 'px ' + o[1] * r + 'px 0 #000'); }); }
+        if (s.shadow) { shadows.push('0 2px 6px rgba(0,0,0,.87)'); }
+        return ['color:' + COLORS[s.color], 'font-weight:600', 'text-shadow:' + (shadows.join(',') || 'none'), 'background-color:' + (s.background ? 'rgba(0,0,0,.7)' : 'transparent')];
+    }
+
+    window.SettingsManager = { lines: lines }; // the admin page draws its preview with it
+
+    function isPhone() { return matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600; }
+
+    function subtitleCss(rules) {
+        var rule = (isPhone() && rules['style:phone']) || rules['style:computer'], css = '', s;
+        if (!rule) { return css; }
+        s = JSON.parse(rule.value);
+        function add(where, what) { css += where + '{' + what.join('!important;') + '!important}'; }
+        // By the picture's height, which on a phone held upright follows from the width.
+        var text = lines(s), sized = text.concat('font-size:calc(clamp(16px,min(5.5vh,3.1vw),48px)*' + s.scale + ')', 'line-height:1.3');
+        add('video.htmlvideoplayer::cue', sized);
+        add('.videoSubtitlesInner,.videoSecondarySubtitlesInner', sized.concat('padding:' + (s.background ? '0 .3em' : '0')));
+        add('.videoSubtitlesInner', ['margin-top:0', 'margin-bottom:0']);
+        add('.videoSubtitles', ['top:auto', 'bottom:' + +(s.lift * 100).toFixed(2) + '%']);
+        add('.wt-sub', text); // Watch Team's viewer sizes and places its own line
+        return css;
+    }
+
+    function dress(rules) {
+        var css = subtitleCss(rules), sheet = document.getElementById(PRE + 'style');
+        if (!sheet) {
+            if (!css) { return false; }
+            sheet = document.createElement('style');
+            sheet.id = PRE + 'style';
+            document.head.appendChild(sheet);
+        }
+        if (sheet.textContent !== css) { sheet.textContent = css; }
+        return !!css;
+    }
+
     function apply(u) {
         var rules = read(PRE + 'rules-' + u);
+        var dressed = dress(rules);
+        // Only subtitles drawn by the page can be moved, not the browser's own.
+        if (dressed && !rules['look:subtitleStyling']) { rules['look:subtitleStyling'] = { locked: true, value: 'Custom' }; }
         // Device settings are shared by every account on this device, so what was there before is too.
         [[PRE + 'before', true], [PRE + 'before-' + u, false]].forEach(function (part) {
             var marks = read(part[0]), ids = Object.keys(marks);

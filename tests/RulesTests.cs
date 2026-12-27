@@ -46,5 +46,11 @@ public class RulesTests
         Assert.True(all["look:verticalPosition"].Accepts("-3"));
         Assert.False(all["look:verticalPosition"].Accepts("17"));
         Assert.False(all["look:textColor"].Accepts("red;}"));
+        const string look = """{"scale":1.1,"color":"white","outline":"normal","shadow":true,"background":false,"lift":0.07}""";
+        Assert.True(all["style:computer"].Accepts(look));
+        foreach (string bad in new[] { "", "[]", "1", look.Replace("1.1", "9"), look.Replace("1.1", "\"1\""), look.Replace("white", "red}*{"), look.Replace("0.07", "0.07,\"x\":1"), look.Replace("true", "null") })
+        {
+            Assert.False(all["style:computer"].Accepts(bad), bad);
+        }
     }
 }

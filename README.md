@@ -1,6 +1,6 @@
 # Settings Manager for Jellyfin
 
-Lets the admin decide the settings on every user's Display, Home, Playback and Subtitles pages, plus two server limits.
+Lets the admin decide the settings on every user's Display, Home, Playback and Subtitles pages, plus one subtitle look for everyone and two server limits.
 
 Each setting is one of:
 
@@ -20,6 +20,8 @@ Going back to **Leave alone** gives everyone their old value back, unless they c
 A changed theme, language or display mode shows from the second time the page is opened.
 
 Not included: settings per library (which libraries are on the home screen, their order and first tab), custom CSS text, the dashboard theme and the Google Cast version.
+
+**Subtitle style** gives everyone one subtitle look in the web player, with a live preview and separate looks for computers and phones. Turn off the custom subtitle styles in Jellyfin Enhanced if you use it, because they are drawn on top.
 
 ## Needs
 

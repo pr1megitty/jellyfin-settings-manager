@@ -26,8 +26,30 @@ public record Setting(string Id, string Page, string Store, string Key, string L
         "number" => int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int n) && n >= Min && n <= Max,
         "culture" => Regex.IsMatch(value, "^[a-zA-Z-]{0,12}$"),
         "color" => Regex.IsMatch(value, "^#[0-9a-fA-F]{6}$"),
+        "subtitle" => IsSubtitleStyle(value),
         _ => false
     };
+
+    /// <summary>The same six fields as PR1ME's subtitle style. They end up in a style sheet, so nothing else gets through.</summary>
+    private static bool IsSubtitleStyle(string value)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(value);
+            JsonElement s = doc.RootElement;
+            return s.GetProperty("scale").GetDouble() is >= 0.6 and <= 2
+                && s.GetProperty("lift").GetDouble() is >= 0 and <= 0.45
+                && s.GetProperty("color").GetString() is "white" or "yellow" or "gray"
+                && s.GetProperty("outline").GetString() is "off" or "thin" or "normal"
+                && s.GetProperty("shadow").ValueKind is JsonValueKind.True or JsonValueKind.False
+                && s.GetProperty("background").ValueKind is JsonValueKind.True or JsonValueKind.False
+                && s.EnumerateObject().Count() == 6;
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            return false;
+        }
+    }
 }
 
 public static class Rules
